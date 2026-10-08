@@ -1979,7 +1979,7 @@ function renderGroupCourseRows(nums, sentNums, gid, withCheckbox) {
   }).join('');
 }
 
-function renderJoinCourseRows(nums, receivedNums) {
+function renderJoinCourseRows(nums, receivedNums, gid, bid) {
   nums=nums||[]; receivedNums=receivedNums||[];
   if(!nums.length) return '<div class="qempty" style="padding:10px 0;">尚未設定跟團課程</div>';
   return nums.map(function(n){
@@ -1987,12 +1987,49 @@ function renderJoinCourseRows(nums, receivedNums) {
     var received=receivedNums.indexOf(n)>=0;
     var tag;
     if(!c) tag='<span class="ci-tag ci-nolink">找不到課程</span>';
-    else if(!hasLink(c)) tag='<span class="ci-tag ci-nolink">⏳ 未開課</span>';
-    else if(received) tag='<span class="ci-tag ci-sent">✓ 已取得</span>';
-    else tag='<span class="ci-tag ci-ready">已開課</span>';
-    return '<div class="ci"><span></span><span class="ci-num">#'+esc(n)+'</span><span class="ci-name">'+(c?esc(c.name)+esc(courseOpeningLabel(c)):'#'+esc(n))+'</span>'+tag+'</div>';
+    else if(received) tag='<span class="ci-tag ci-sent">✅ 已收到</span>';
+    else tag='<span class="ci-tag ci-nolink">⏳ 待收</span>';
+    var owner=gid?' data-gid="'+esc(gid)+'"':' data-bid="'+esc(bid||'')+'"';
+    var cb='<input type="checkbox" class="ci-cb"'+owner+' data-num="'+esc(n)+'" onchange="toggleJoinReceived(this)"'+(received?' checked':'')+' aria-label="'+(received?'標記為待收':'標記為已收到')+'"/>';
+    return '<div class="ci">'+cb+'<span class="ci-num">#'+esc(n)+'</span><span class="ci-name">'+(c?esc(c.name)+esc(courseOpeningLabel(c)):'#'+esc(n))+'</span>'+tag+'</div>';
   }).join('');
 }
+
+function toggleJoinReceived(cb) {
+  var num=String(cb.dataset.num||'');
+  var gid=cb.dataset.gid?String(cb.dataset.gid):'';
+  var bid=cb.dataset.bid?parseInt(cb.dataset.bid,10):null;
+  var buyers=lb().slice();
+  if(gid){
+    var groups=lbg().slice();
+    var group=groups.find(function(g){return String(g.id)===gid;});
+    if(group){
+      if(!group.sentNums) group.sentNums=[];
+      if(cb.checked){if(group.sentNums.indexOf(num)<0) group.sentNums.push(num);}
+      else group.sentNums=group.sentNums.filter(function(n){return String(n)!==num;});
+      sbg(groups);
+    }
+    buyers.forEach(function(buyer){
+      if(buyerGroupId(buyer)!==gid) return;
+      var pur=firstBuyPurchase(buyer);if(!pur)return;
+      if(!pur.sentNums) pur.sentNums=[];
+      if(cb.checked){if((pur.nums||[]).map(String).indexOf(num)>=0&&pur.sentNums.map(String).indexOf(num)<0) pur.sentNums.push(num);}
+      else pur.sentNums=pur.sentNums.filter(function(n){return String(n)!==num;});
+    });
+  } else {
+    var buyer=buyers.find(function(b){return b.id===bid;});
+    var pur=buyer&&firstBuyPurchase(buyer);
+    if(pur){
+      if(!pur.sentNums) pur.sentNums=[];
+      if(cb.checked){if(pur.sentNums.map(String).indexOf(num)<0) pur.sentNums.push(num);}
+      else pur.sentNums=pur.sentNums.filter(function(n){return String(n)!==num;});
+    }
+  }
+  sb(buyers);
+  renderPending();renderAllBuyers();
+  toast(cb.checked?'✅ 已標記為已收到':'⏳ 已改回待收');
+}
+window.toggleJoinReceived=toggleJoinReceived;
 
 function previewGroupNums(inp) {
   var card=inp.closest('.group-card');
@@ -2367,7 +2404,7 @@ function renderJoinCardFromGroup(g) {
   return '<div class="buyer-card"><div class="buyer-top"><div class="buyer-name">🗂 '+esc(g.name||'未命名跟團')+'<span class="bst" style="background:#eef2ff;color:#4c51bf;">跟團</span></div>'+
     '<div class="buyer-btns"><button class="cbtn" data-gid="'+g.id+'" onclick="openEditGroup(this)">✏️</button><button class="cbtn" data-gid="'+g.id+'" onclick="delBuyerGroup(this)">🗑️</button></div></div>'+
     '<div class="group-meta" style="margin-bottom:7px;">對方：'+esc(member?member.name:'尚未設定')+'｜'+joinStatusLabel(status)+'</div>'+
-    '<div class="pr-row">'+renderJoinCourseRows(g.nums||[],g.sentNums||[])+noteHtml+'</div></div>';
+    '<div class="pr-row">'+renderJoinCourseRows(g.nums||[],g.sentNums||[],String(g.id),'')+noteHtml+'</div></div>';
 }
 
 function renderJoinCardFromBuyer(buyer) {
@@ -2376,7 +2413,7 @@ function renderJoinCardFromBuyer(buyer) {
   return '<div class="buyer-card"><div class="buyer-top"><div class="buyer-name">👤 '+esc(buyer.name||'未命名對方')+'<span class="bst" style="background:#eef2ff;color:#4c51bf;">跟團</span></div>'+
     '<div class="buyer-btns"><button class="cbtn" data-bid="'+buyer.id+'" onclick="openEditBuyer(this)">✏️</button><button class="cbtn" data-bid="'+buyer.id+'" onclick="delBuyer(this)">🗑️</button></div></div>'+
     '<div class="group-meta" style="margin-bottom:7px;">對方：'+esc(buyer.name||'')+'｜'+joinStatusLabel(pur.status)+'</div>'+
-    '<div class="pr-row">'+renderJoinCourseRows(pur.nums||[],pur.sentNums||[])+noteHtml+'</div></div>';
+    '<div class="pr-row">'+renderJoinCourseRows(pur.nums||[],pur.sentNums||[],'',buyer.id)+noteHtml+'</div></div>';
 }
 
 function renderJoinList(targetEl, query) {
