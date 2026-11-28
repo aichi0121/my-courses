@@ -439,6 +439,7 @@ select{
         <button class="btn-sm" onclick="openCatMgr()">管理</button></div>
       </div>
       <div class="fg"><label>📝 備註（選填）</label><textarea id="a-note" placeholder="講師、說明..."></textarea></div>
+      <div class="fg"><label><input id="a-hide-no-link" type="checkbox"/> 從「無連結」清單隱藏</label></div>
       <button class="btn-g" onclick="addCourse()">新增課程</button>
     </div>
     </div>
@@ -580,6 +581,7 @@ select{
   </div>
   <div class="fg"><label>🏷️ 分類</label><select id="e-cat"><option value="">— 無分類 —</option></select></div>
   <div class="fg"><label>📝 備註</label><textarea id="e-note"></textarea></div>
+  <div class="fg"><label><input id="e-hide-no-link" type="checkbox"/> 從「無連結」清單隱藏</label></div>
   <div class="macts">
     <button class="mcancel" onclick="closeMo('editMo')">取消</button>
     <button class="msave" onclick="saveEdit()">💾 儲存</button>
@@ -817,6 +819,7 @@ function fbCopy(text,cb) {
   document.body.removeChild(ta);
 }
 function subYtLinks(s) { return s&&s.ytLinks&&s.ytLinks.length?s.ytLinks:(s&&s.yt?[{label:'YT',url:s.yt}]:[]); }
+function needsLink(c) { return c.hideNoLink!==true&&!hasLink(c); }
 function hasLink(c) { var yt=c.ytLinks&&c.ytLinks.length?c.ytLinks:(c.yt?[c.yt]:[]); return yt.length>0||!!c.cloud||(c.otherLinks||[]).some(function(link){return !!link.url;})||(c.subs||[]).some(function(s){return subYtLinks(s).length>0||!!s.cloud;}); }
 function getNum(c) { var m=(c.name||'').match(/^(\d+)/); return m?parseInt(m[1],10):99999; }
 function sortArr(arr) {
@@ -1313,13 +1316,13 @@ function renderList() {
   var data=lc();
   var q=(document.getElementById('search').value||'').trim().toLowerCase();
   var fil=data.filter(function(c){
-    if(activeCat==='nolink') return !hasLink(c);
+    if(activeCat==='nolink') return needsLink(c);
     if(activeCat==='none') return !c.cat;
     if(activeCat!=='all') return c.cat===activeCat;
     return true;
   }).filter(function(c){return !q||(c.name||'').toLowerCase().indexOf(q)>=0;});
   fil=sortArr(fil);
-  var nlc=fil.filter(function(c){return !hasLink(c);}).length;
+  var nlc=fil.filter(needsLink).length;
   document.getElementById('cnt').innerHTML='共 '+fil.length+' 堂'+(nlc?' &nbsp;｜&nbsp; <span style="color:#c53030">⚠️ '+nlc+' 堂無連結</span>':'');
   if(!fil.length){document.getElementById('list').innerHTML='<div class="empty">📭 沒有符合的課程</div>';return;}
   if(q||activeCat!=='all'){document.getElementById('list').innerHTML=fil.map(renderCard).join('');return;}
@@ -1333,7 +1336,7 @@ function renderList() {
   if(!groups.length){document.getElementById('list').innerHTML='<div class="empty">📭 沒有課程</div>';return;}
   document.getElementById('list').innerHTML=groups.map(function(g){
     var open=gs[g.key]!==false;
-    var nl=g.items.filter(function(c){return !hasLink(c);}).length;
+    var nl=g.items.filter(needsLink).length;
     var nlb=nl?' <span style="font-size:.66rem;background:rgba(255,255,255,.25);color:#fff;padding:1px 6px;border-radius:20px;margin-left:3px;">⚠️ '+nl+'</span>':'';
     return '<div><div class="ghd" onclick="toggleGrp(\''+g.key+'\')"><div class="ghd-l"><span class="ghd-t">🏷️ '+esc(g.label)+nlb+'</span><span class="ghd-n">'+g.items.length+' 堂</span></div><span class="garr'+(open?' open':'')+'" id="ga-'+g.key+'">▶</span></div><div class="gbody" id="gb-'+g.key+'" style="display:'+(open?'block':'none')+'">'+g.items.map(renderCard).join('')+'</div></div>';
   }).join('');
@@ -1343,6 +1346,7 @@ window.renderList = renderList;
 function renderCard(c) {
   var yt=c.ytLinks&&c.ytLinks.length?c.ytLinks:(c.yt?[{label:'YT',url:c.yt}]:[]);
   var nl=!hasLink(c);
+  var missing=needsLink(c);
   var ytH=yt.map(function(l){
     return '<div class="lr"><span class="badge byt">'+esc(l.label||'YT')+'</span><span class="ltext"><a href="'+esc(l.url)+'" target="_blank">'+esc(l.url)+'</a></span><button class="bcopy" data-url="'+esc(l.url)+'" onclick="cpBtn(this)">複製</button></div>';
   }).join('');
@@ -1359,10 +1363,10 @@ function renderCard(c) {
   }).join('');
   var subH=subItems?'<div class="sub-list">'+subItems+'</div>':'';
   var ntH=c.note?'<div class="lr"><span class="badge bnt">備註</span><span class="ltext" style="white-space:normal">'+esc(c.note)+'</span></div>':'';
-  var nlB=nl?'<div class="badge bnl">⚠️ 尚無連結</div>':'';
+  var nlB=missing?'<div class="badge bnl">⚠️ 尚無連結</div>':'';
   var scheduleH=renderScheduleSummary(c);
   var cpB=nl?'<button class="bca" disabled>📋 複製全部連結</button>':'<button class="bca" data-id="'+c.id+'" onclick="cpCard(this)">📋 複製全部連結</button>';
-  return '<div class="cc'+(nl?' nl':'')+'"><div class="ctop"><div class="ctitle">'+esc(c.name)+'</div><div class="cbtns"><button class="cbtn" data-id="'+c.id+'" onclick="openEdit(this)">✏️</button><button class="cbtn" data-id="'+c.id+'" onclick="delC(this)">🗑️</button></div></div>'+nlB+scheduleH+ytH+clH+otherH+subH+ntH+cpB+'</div>';
+  return '<div class="cc'+(missing?' nl':'')+'"><div class="ctop"><div class="ctitle">'+esc(c.name)+'</div><div class="cbtns"><button class="cbtn" data-id="'+c.id+'" onclick="openEdit(this)">✏️</button><button class="cbtn" data-id="'+c.id+'" onclick="delC(this)">🗑️</button></div></div>'+nlB+scheduleH+ytH+clH+otherH+subH+ntH+cpB+'</div>';
 }
 
 function cpBtn(btn){var url=btn.dataset.url;clip(url,function(){btn.textContent='✓';btn.classList.add('ok');setTimeout(function(){btn.textContent='複製';btn.classList.remove('ok');},1600);toast('📋 已複製！');});}
@@ -1473,10 +1477,11 @@ function addCourse() {
   var cat=document.getElementById('a-cat').value.trim();
   var note=document.getElementById('a-note').value.trim();
   var data=lc().slice();
-  data.unshift({id:Date.now(),name:name,type:type,ytLinks:yt,cloud:cloud,otherLinks:otherLinks,subs:subs,cat:cat,note:note});
+  data.unshift({id:Date.now(),name:name,type:type,ytLinks:yt,cloud:cloud,otherLinks:otherLinks,subs:subs,cat:cat,note:note,hideNoLink:document.getElementById('a-hide-no-link').checked});
   sc(data);
   ['a-name','a-cloud','a-note'].forEach(function(id){document.getElementById(id).value='';});
   document.getElementById('a-cat').value='';
+  document.getElementById('a-hide-no-link').checked=false;
   document.getElementById('a-type').value='normal';
   clearYt('a-yt'); addYtRow('a-yt','',''); clearOtherLinks('a-other-links');
   clearSubs('a-subs');
@@ -1493,6 +1498,7 @@ function openEdit(btn) {
   document.getElementById('e-name').value=c.name||'';
   document.getElementById('e-cloud').value=c.cloud||'';
   document.getElementById('e-note').value=c.note||'';
+  document.getElementById('e-hide-no-link').checked=c.hideNoLink===true;
   document.getElementById('e-schedule-bulk').value='';
   clearSchedules('e-schedules');
   courseSchedules(c).forEach(function(schedule){addScheduleRow('e-schedules',schedule);});
@@ -1523,7 +1529,7 @@ function saveEdit() {
   var note=document.getElementById('e-note').value.trim();
   var openingSchedules=getScheduleRows('e-schedules');
   var data=lc().slice(); var i=data.findIndex(function(z){return z.id===id;}); if(i===-1) return;
-  data[i]=Object.assign({},data[i],{name:name,type:type,ytLinks:yt,cloud:cloud,otherLinks:otherLinks,subs:subs,cat:cat,note:note,openingSchedules:openingSchedules});
+  data[i]=Object.assign({},data[i],{name:name,type:type,ytLinks:yt,cloud:cloud,otherLinks:otherLinks,subs:subs,cat:cat,note:note,openingSchedules:openingSchedules,hideNoLink:document.getElementById('e-hide-no-link').checked});
   sc(data); closeMo('editMo'); renderList(); toast('✅ 已儲存！');
 }
 window.saveEdit = saveEdit;
