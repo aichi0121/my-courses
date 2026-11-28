@@ -1,0 +1,8 @@
+{
+  "id": "/my-courses/",
+  "name": "課程管理",
+  "short_name": "課程管理",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone"
+}

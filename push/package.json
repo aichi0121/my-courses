@@ -1,0 +1,10 @@
+{
+  "name": "aichi0121-courses",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "jose": "6.2.18",
+    "web-push": "4.0.0"
+  }
+}

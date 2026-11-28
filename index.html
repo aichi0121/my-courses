@@ -330,6 +330,7 @@ select{
   .mbox{padding:16px;max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));}
 }
 </style>
+<link rel="manifest" href="./manifest.webmanifest"/>
 </head>
 <body>
 <!-- 載入中 -->
@@ -383,6 +384,13 @@ select{
   </div>
   <div class="tc" id="tc-calendar">
     <div class="calendar-card">
+      <details style="margin-bottom:12px">
+        <summary style="cursor:pointer;font-weight:800">🔔 課程通知</summary>
+        <p id="push-status" role="status" class="num-hint"></p>
+        <button class="btn-sm" type="button" id="push-enable" hidden>開啟通知</button>
+        <button class="btn-sm" type="button" id="push-test" hidden>傳送測試通知</button>
+        <button class="btn-sm" type="button" id="push-disable" hidden>關閉這台裝置的通知</button>
+      </details>
       <div class="calendar-tools"><button class="btn-sm" onclick="openCalendarEditor()">＋ 新增開課安排</button></div>
       <div class="calendar-head"><button class="calendar-nav" onclick="moveCalendar(-1)" aria-label="上個月">‹</button><h2 id="calendar-title"></h2><button class="calendar-nav" onclick="moveCalendar(1)" aria-label="下個月">›</button></div>
       <div class="calendar-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
@@ -700,6 +708,7 @@ select{
   </div>
 </div></div>
 <div id="toast"></div><script type="module">
+import { initReminders, syncReminders } from './course-push.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
@@ -740,7 +749,17 @@ async function fbSet(col, value) {
 
 // ── 資料存取（替換 localStorage）──
 function lc() { return _courses; }
-function sc(d) { _courses = d; fbSet('courses', d); }
+function sc(d) {
+  _courses = d;
+  const user = auth.currentUser;
+  fbSet('courses', d).then(() => syncReminders(user, d), () => {
+    toast('⚠️ 課程儲存失敗，請重新整理後再試。');
+  }).catch(reportReminderSyncFailure);
+}
+function reportReminderSyncFailure() {
+  document.getElementById('push-status').textContent = '提醒暫時無法同步，重新開啟網站後會再試。';
+  toast('⚠️ 提醒暫時無法同步');
+}
 function lcat() { return _cats; }
 function scat(d) { _cats = d; fbSet('cats', d); renderFbar(); refreshSels(); }
 function lgs() { return _gs; }
@@ -792,7 +811,10 @@ onAuthStateChanged(auth, async (user) => {
 
     refreshSels();
     refreshBuyerGroupSels();
-    renderList();
+    initReminders(auth, lc);
+    syncReminders(user, _courses).catch(reportReminderSyncFailure);
+    if (location.hash === '#calendar') openReminderCalendar();
+    else renderList();
   } else {
     _uid = null;
     loading.classList.add('hide');
@@ -867,6 +889,14 @@ function goTab(tab,btn) {
   refreshSels();
 }
 window.goTab = goTab;
+function openReminderCalendar() {
+  const button = document.querySelector('.tb[onclick*="calendar"]');
+  goTab('calendar', button);
+  history.replaceState(null, '', location.pathname + location.search);
+}
+window.addEventListener('hashchange', () => {
+  if (_uid && location.hash === '#calendar') openReminderCalendar();
+});
 function goAddTab(tab,btn) {
   document.getElementById('atc-single').style.display=tab==='single'?'block':'none';
   document.getElementById('atc-batch').style.display=tab==='batch'?'block':'none';

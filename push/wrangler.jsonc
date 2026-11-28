@@ -1,0 +1,14 @@
+{
+  "name": "my-courses-push",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["0,15,30,45 1 * * *"] },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "my-courses-push",
+    "database_id": "08619ae9-5222-4969-8080-e58565e155c8"
+  }]
+}
