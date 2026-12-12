@@ -536,7 +536,7 @@ select{
 <div class="ex-box" id="nb-exbox" style="display:none">
 <div class="fg"><label>對方給我的課程名稱</label>
 	  <input class="num-inp" id="nb-ex-in" type="text" placeholder="例：02 05 08" oninput="previewNums('nb-ex-in','nb-ex-in-preview')"/>
-	  <button type="button" class="btn-sm unselected-btn" onclick="setUnselectedValue('nb-ex-in','nb-ex-in-preview')">◻️ 對方尚未選課</button>
+	  <button type="button" class="btn-sm unselected-btn" onclick="setUnselectedValue('nb-ex-in','nb-ex-in-preview')">◻️ 我尚未選課</button>
   <div class="num-hint">用空格、頓號或逗號分隔</div>
   <div class="parsed-nums" id="nb-ex-in-preview"></div>
   <select id="nb-ex-in-status" style="margin-top:5px;">
@@ -546,7 +546,7 @@ select{
 </div>
 <div class="fg" id="nb-ex-out-wrap"><label>我給對方的課程名稱</label>
 	  <input class="num-inp" id="nb-ex-out" type="text" placeholder="例：02 05 08" oninput="previewExOutNb()"/>
-	  <button type="button" class="btn-sm unselected-btn" onclick="setUnselectedValue('nb-ex-out','nb-ex-out-preview')">◻️ 我尚未選課</button>
+	  <button type="button" class="btn-sm unselected-btn" onclick="setUnselectedValue('nb-ex-out','nb-ex-out-preview')">◻️ 對方尚未選課</button>
   <div class="num-hint">用空格、頓號或逗號分隔</div>
   <div class="parsed-nums" id="nb-ex-out-preview"></div>
   <select id="nb-ex-out-status" style="margin-top:5px;">
@@ -661,7 +661,7 @@ select{
 <div class="ex-box" id="ap-exbox" style="display:none">
 <div class="fg"><label>對方給我的課程名稱</label>
 	  <input class="num-inp" id="ap-ex-in" type="text" placeholder="例：02 05 08" oninput="previewNums('ap-ex-in','ap-ex-in-preview')"/>
-	  <button type="button" class="btn-sm unselected-btn" onclick="setUnselectedValue('ap-ex-in','ap-ex-in-preview')">◻️ 對方尚未選課</button>
+	  <button type="button" class="btn-sm unselected-btn" onclick="setUnselectedValue('ap-ex-in','ap-ex-in-preview')">◻️ 我尚未選課</button>
   <div class="num-hint">用空格、頓號或逗號分隔</div>
   <div class="parsed-nums" id="ap-ex-in-preview"></div>
   <select id="ap-ex-in-status" style="margin-top:5px;">
@@ -671,7 +671,7 @@ select{
 </div>
 <div class="fg" id="ap-ex-out-wrap"><label>我給對方的課程名稱</label>
 	  <input class="num-inp" id="ap-ex-out" type="text" placeholder="例：02 05 08" oninput="previewExOut()"/>
-	  <button type="button" class="btn-sm unselected-btn" onclick="setUnselectedValue('ap-ex-out','ap-ex-out-preview')">◻️ 我尚未選課</button>
+	  <button type="button" class="btn-sm unselected-btn" onclick="setUnselectedValue('ap-ex-out','ap-ex-out-preview')">◻️ 對方尚未選課</button>
   <div class="num-hint">用空格、頓號或逗號分隔</div>
   <div class="parsed-nums" id="ap-ex-out-preview"></div>
   <select id="ap-ex-out-status" style="margin-top:5px;">
@@ -2944,7 +2944,7 @@ if(pur.exchange){
 
   var inNums=exchangeNums(ex,'in');
 	  var inRows=inNums.map(function(n){
-	    if(isUnselected(n)) return '<div class="ci ex-in"><span class="ci-cb"></span><span class="ci-num">收</span><span class="ci-name">對方尚未選擇課程</span><span class="ci-tag ci-unselected">未選</span></div>';
+      if(isUnselected(n)) return '<div class="ci ex-in"><span class="ci-cb"></span><span class="ci-num">收</span><span class="ci-name">我尚未選擇課程</span><span class="ci-tag ci-unselected">未選</span></div>';
 	    var c=findByNum(n);
     var name=c?esc(c.name):'#'+esc(n||'—')+' 找不到課程';
     var inDone=exchangeItemDone(ex,'in',n);
@@ -2966,7 +2966,7 @@ if(pur.exchange){
   if(ex.type==='exchange'){
     var outNums=exchangeNums(ex,'out');
 	    outRows=outNums.map(function(n){
-	      if(isUnselected(n)) return '<div class="ci ex-out"><span class="ci-cb"></span><span class="ci-num">發</span><span class="ci-name">我尚未選擇課程</span><span class="ci-tag ci-unselected">未選</span></div>';
+	      if(isUnselected(n)) return '<div class="ci ex-out"><span class="ci-cb"></span><span class="ci-num">發</span><span class="ci-name">對方尚未選擇課程</span><span class="ci-tag ci-unselected">未選</span></div>';
 	      var outC=findByNum(n);
       var outName=outC?esc(outC.name):'#'+esc(n||'—')+' 找不到課程';
       var outDone=exchangeItemDone(ex,'out',n);
@@ -3141,8 +3141,8 @@ function renderEditBuyerPurchases(buyer, onlyPi) {
         '<div class="fg"><label>逐堂發送狀態</label><div class="edit-send-list" data-initial-sent="'+esc(oldSent.join(' '))+'"></div><div class="edit-send-actions"><button type="button" class="btn-sm" onclick="setEditSendChecks(this,true)">勾選已開課</button><button type="button" class="btn-sm" onclick="setEditSendChecks(this,false)">全部取消</button></div><div class="num-hint">未開課或尚無連結的課程會保留為待發；開課後會自動變成可勾選、可複製。</div></div>'+
       '</div>'+
       '<div class="eb-pur-ex-wrap" style="display:'+exDisplay+'">'+
-        '<div class="fg"><label>對方給我的課程名稱</label><input class="num-inp eb-ex-in" type="text" value="'+esc(inText)+'" placeholder="例：02 05 08" oninput="previewNumsInRow(this)"/><button type="button" class="btn-sm unselected-btn" onclick="setUnselectedInRow(this)">◻️ 對方尚未選課</button><div class="num-hint">用空格、頓號或逗號分隔</div><div class="parsed-nums eb-pur-preview"></div><select class="eb-ex-in-status" style="margin-top:5px;"><option value="pending"'+((ex.inStatus||'pending')==='pending'?' selected':'')+'>⏳ 未開課／待收</option><option value="received"'+(ex.inStatus==='received'?' selected':'')+'>✅ 已收到</option></select></div>'+
-        '<div class="fg eb-ex-out-wrap" style="display:'+outDisplay+'"><label>我給對方的課程名稱</label><input class="num-inp eb-ex-out" type="text" value="'+esc(outText)+'" placeholder="例：02 05 08" oninput="previewNumsInRow(this)"/><button type="button" class="btn-sm unselected-btn" onclick="setUnselectedInRow(this)">◻️ 我尚未選課</button><div class="num-hint">用空格、頓號或逗號分隔</div><div class="parsed-nums eb-pur-preview"></div><select class="eb-ex-out-status" style="margin-top:5px;"><option value="pending"'+((ex.outStatus||'pending')==='pending'?' selected':'')+'>⏳ 待發</option><option value="sent"'+(ex.outStatus==='sent'?' selected':'')+'>✅ 已發</option></select></div>'+
+        '<div class="fg"><label>對方給我的課程名稱</label><input class="num-inp eb-ex-in" type="text" value="'+esc(inText)+'" placeholder="例：02 05 08" oninput="previewNumsInRow(this)"/><button type="button" class="btn-sm unselected-btn" onclick="setUnselectedInRow(this)">◻️ 我尚未選課</button><div class="num-hint">用空格、頓號或逗號分隔</div><div class="parsed-nums eb-pur-preview"></div><select class="eb-ex-in-status" style="margin-top:5px;"><option value="pending"'+((ex.inStatus||'pending')==='pending'?' selected':'')+'>⏳ 未開課／待收</option><option value="received"'+(ex.inStatus==='received'?' selected':'')+'>✅ 已收到</option></select></div>'+
+        '<div class="fg eb-ex-out-wrap" style="display:'+outDisplay+'"><label>我給對方的課程名稱</label><input class="num-inp eb-ex-out" type="text" value="'+esc(outText)+'" placeholder="例：02 05 08" oninput="previewNumsInRow(this)"/><button type="button" class="btn-sm unselected-btn" onclick="setUnselectedInRow(this)">◻️ 對方尚未選課</button><div class="num-hint">用空格、頓號或逗號分隔</div><div class="parsed-nums eb-pur-preview"></div><select class="eb-ex-out-status" style="margin-top:5px;"><option value="pending"'+((ex.outStatus||'pending')==='pending'?' selected':'')+'>⏳ 待發</option><option value="sent"'+(ex.outStatus==='sent'?' selected':'')+'>✅ 已發</option></select></div>'+
       '</div>'+
       '<div class="fg"><label>備註</label><textarea class="eb-pur-note" placeholder="備註...">'+esc(pur.note||'')+'</textarea></div>'+
     '</div>';
