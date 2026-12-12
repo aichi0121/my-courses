@@ -518,12 +518,14 @@ select{
           </select>
         </div>
         <div class="fg" id="nb-join-owner-wrap" style="display:none"><label>對方名稱 *</label><input id="nb-join-owner" type="text" placeholder="例：Willy、Mio、某位開團者"/></div>
+        <div class="fg" id="nb-self-wrap" style="display:none"><label>參與者</label><input type="text" value="我本人" readonly aria-label="參與者：我本人"/></div>
         <div class="fg" id="nb-buyers-wrap"><label>購買人 *</label>
           <div id="nb-buyers"></div>
           <button class="add-pur-btn" type="button" onclick="addBuyerRow()">＋ 新增購買人</button>
           <div class="num-hint" id="nb-buyers-hint">每位購買人可單獨設定已付款或預約未付款</div>
         </div>
         <div class="fg" id="nb-group-name-wrap" style="display:none"><label id="nb-group-name-label">團購名稱 *</label><input id="nb-group-name" type="text" placeholder="例：196、7月瑜伽團、我跟的某團"/></div>
+        <div class="fg" id="nb-group-price-wrap" style="display:none"><label>每人需繳納費用</label><input id="nb-group-price" type="number" min="0" step="1" inputmode="decimal" placeholder="例：350"/></div>
         <div class="fg" id="nb-type-wrap"><label>交易類型</label>
   <select id="nb-type" onchange="toggleExBox('nb')">
     <option value="buy">💰 一般購買</option>
@@ -630,6 +632,7 @@ select{
   <h3>✏️ 編輯團購</h3>
   <input type="hidden" id="eg-id"/>
   <div class="fg"><label>團購名稱 *</label><input id="eg-name" type="text"/></div>
+  <div class="fg" id="eg-price-wrap"><label>每人需繳納費用</label><input id="eg-price" type="number" min="0" step="1" inputmode="decimal" placeholder="例：350"/></div>
   <div class="fg"><label>團購課程編號</label>
     <input class="num-inp" id="eg-nums" type="text" placeholder="例：80 30 33" oninput="previewNums('eg-nums','eg-preview')"/>
     <div class="num-hint">用空格、頓號或逗號分隔</div>
@@ -765,9 +768,9 @@ function scat(d) { _cats = d; fbSet('cats', d); renderFbar(); refreshSels(); }
 function lgs() { return _gs; }
 function sgs(d) { _gs = d; fbSet('gs', d); }
 function lb() { return _buyers; }
-function sb(d) { _buyers = d; fbSet('buyers', d); renderBuyerGroups(); if(typeof renderJoinList==='function') renderJoinList(); }
+function sb(d) { _buyers = d; fbSet('buyers', d); renderBuyerGroups(); if(typeof renderJoinList==='function') renderJoinList(); if(typeof renderList==='function') renderList(); }
 function lbg() { return _buyerGroups; }
-function sbg(d) { _buyerGroups = d; fbSet('buyerGroups', d); refreshBuyerGroupSels(); renderBuyerGroups(); if(typeof renderJoinList==='function') renderJoinList(); }
+function sbg(d) { _buyerGroups = d; fbSet('buyerGroups', d); refreshBuyerGroupSels(); renderBuyerGroups(); if(typeof renderJoinList==='function') renderJoinList(); if(typeof renderList==='function') renderList(); }
 function ln() { return _notices; }
 function sn(d) { _notices = d; fbSet('notices', d); renderNotices(); }
 
@@ -1392,11 +1395,38 @@ function renderCard(c) {
     return '<div class="sub-card"><button class="sub-card-title" onclick="toggleCourseSubs(this)"><span>📡 '+esc(s.title||('直播小課 '+(idx+1)))+'</span><span class="sub-card-arrow">▼</span></button><div class="sub-card-body collapsed">'+ytRow+clRow+allBtn+'</div></div>';
   }).join('');
   var subH=subItems?'<div class="sub-list">'+subItems+'</div>':'';
-  var ntH=c.note?'<div class="lr"><span class="badge bnt">備註</span><span class="ltext" style="white-space:normal">'+esc(c.note)+'</span></div>':'';
+  var masterNotes=[];
+  if(c.note) masterNotes.push(c.note);
+  courseTransactionNotes(c).forEach(function(note){if(masterNotes.indexOf(note)<0) masterNotes.push(note);});
+  var ntH=masterNotes.map(function(note){return '<div class="lr"><span class="badge bnt">備註</span><span class="ltext" style="white-space:normal">'+esc(note)+'</span></div>';}).join('');
   var nlB=missing?'<div class="badge bnl">⚠️ 尚無連結</div>':'';
   var scheduleH=renderScheduleSummary(c);
   var cpB=nl?'<button class="bca" disabled>📋 複製全部連結</button>':'<button class="bca" data-id="'+c.id+'" onclick="cpCard(this)">📋 複製全部連結</button>';
   return '<div class="cc'+(missing?' nl':'')+'"><div class="ctop"><div class="ctitle">'+esc(c.name)+'</div><div class="cbtns"><button class="cbtn" data-id="'+c.id+'" onclick="openEdit(this)">✏️</button><button class="cbtn" data-id="'+c.id+'" onclick="delC(this)">🗑️</button></div></div>'+nlB+scheduleH+ytH+clH+otherH+subH+ntH+cpB+'</div>';
+}
+
+function courseTransactionNotes(course) {
+  var num=String(getNum(course));
+  if(num==='99999') return [];
+  var notes=[],seen={};
+  function add(text){if(text&&!seen[text]){seen[text]=true;notes.push(text);}}
+  lbg().filter(isJoinGroup).forEach(function(group){
+    if((group.nums||[]).map(String).indexOf(num)<0) return;
+    var member=joinMemberForGroup(String(group.id));
+    add('跟團：'+(member&&member.name?member.name:(group.name||'未填對象')));
+  });
+  lb().forEach(function(buyer){
+    (buyer.purchases||[]).forEach(function(pur){
+      if(pur.exchange){
+        var ex=pur.exchange;
+        if(exchangeNums(ex,'in').indexOf(num)>=0) add('交換（對方給我）：'+(buyer.name||'未填對象'));
+        if(ex.type==='exchange'&&exchangeNums(ex,'out').indexOf(num)>=0) add('交換（我給對方）：'+(buyer.name||'未填對象'));
+      } else if(buyer.mode==='join'&&!buyerGroupId(buyer)&&(pur.nums||[]).map(String).indexOf(num)>=0){
+        add('跟團：'+(buyer.name||'未填對象'));
+      }
+    });
+  });
+  return notes;
 }
 
 function cpBtn(btn){var url=btn.dataset.url;clip(url,function(){btn.textContent='✓';btn.classList.add('ok');setTimeout(function(){btn.textContent='複製';btn.classList.remove('ok');},1600);toast('📋 已複製！');});}
@@ -1723,7 +1753,14 @@ function getNewBuyerEntries() {
 function resetBuyerRows() {
   var box=document.getElementById('nb-buyers');
   if(box) box.innerHTML='';
-  addBuyerRow('',(document.getElementById('nb-status')&&document.getElementById('nb-status').value)||'paid');
+  var mode=document.getElementById('nb-mode')?document.getElementById('nb-mode').value:'single';
+  addBuyerRow(mode==='group'?'我本人':'',(document.getElementById('nb-status')&&document.getElementById('nb-status').value)||'paid');
+}
+
+function ensureSelfBuyerRow() {
+  var rows=Array.from(document.querySelectorAll('#nb-buyers .nbuyer-row'));
+  var hasSelf=rows.some(function(row){return (row.querySelector('.nbuyer-name').value||'').trim()==='我本人';});
+  if(!hasSelf) addBuyerRow('我本人','paid');
 }
 
 function syncEmptyBuyerRowsStatus() {
@@ -1735,22 +1772,23 @@ function syncEmptyBuyerRowsStatus() {
 }
 window.syncEmptyBuyerRowsStatus = syncEmptyBuyerRowsStatus;
 
-function getOrCreateBuyerGroup(name, nums, kind) {
+function getOrCreateBuyerGroup(name, nums, kind, pricePerPerson) {
   name=(name||'').trim();
   kind=kind||'group';
   if(!name) return '';
   var groups=lbg().slice();
   var g=groups.find(function(x){return (x.name||'').trim()===name && (x.kind||'group')===kind;});
   if(g){
+    if(kind==='group') g.pricePerPerson=pricePerPerson||'';
     if(nums&&nums.length){
       var oldNums=g.nums||[];
       nums.forEach(function(n){if(oldNums.indexOf(n)<0) oldNums.push(n);});
       g.nums=oldNums;
-      sbg(groups);
     }
+    sbg(groups);
     return String(g.id);
   }
-  g={id:String(Date.now()),name:name,kind:kind,nums:(nums||[]).slice(),sentNums:[],createdAt:Date.now()};
+  g={id:String(Date.now()),name:name,kind:kind,pricePerPerson:kind==='group'?(pricePerPerson||''):'',nums:(nums||[]).slice(),sentNums:[],createdAt:Date.now()};
   groups.unshift(g);
   sbg(groups);
   return String(g.id);
@@ -1763,6 +1801,8 @@ function toggleBuyerMode() {
   var label=document.getElementById('nb-group-name-label');
   var groupInput=document.getElementById('nb-group-name');
   var joinOwnerWrap=document.getElementById('nb-join-owner-wrap');
+  var selfWrap=document.getElementById('nb-self-wrap');
+  var priceWrap=document.getElementById('nb-group-price-wrap');
   var buyersWrap=document.getElementById('nb-buyers-wrap');
   var payWrap=document.getElementById('nb-payment-wrap');
   var typeWrap=document.getElementById('nb-type-wrap');
@@ -1774,6 +1814,8 @@ function toggleBuyerMode() {
   if(label) label.textContent=isJoin?'開團群組名稱（選填）':'團購名稱 *';
   if(groupInput) groupInput.placeholder=isJoin?'例：7月瑜伽團、某老師團（可不填）':'例：196、7月瑜伽團';
   if(joinOwnerWrap) joinOwnerWrap.style.display=isJoin?'block':'none';
+  if(selfWrap) selfWrap.style.display=(mode==='group'||isJoin)?'block':'none';
+  if(priceWrap) priceWrap.style.display=mode==='group'?'block':'none';
   if(buyersWrap) buyersWrap.classList.toggle('is-hidden',isJoin);
   if(typeWrap) typeWrap.style.display=isJoin?'none':'block';
   if(payWrap){
@@ -1789,6 +1831,7 @@ function toggleBuyerMode() {
     document.getElementById('nb-type').value='buy';
     if(exBox) exBox.style.display='none';
   }
+  if(mode==='group') ensureSelfBuyerRow();
   syncBuyerRowsForType();
 }
 window.toggleBuyerMode = toggleBuyerMode;
@@ -1810,7 +1853,8 @@ function addBuyer() {
   var groupId='';
   if(mode==='group'){
     if(!groupName){toast('⚠️ 請輸入團購名稱');return;}
-    groupId=getOrCreateBuyerGroup(groupName,nums,mode);
+    var pricePerPerson=(document.getElementById('nb-group-price').value||'').trim();
+    groupId=getOrCreateBuyerGroup(groupName,nums,mode,pricePerPerson);
   } else if(isJoin&&groupName){
     groupId=getOrCreateBuyerGroup(groupName,nums,mode);
   }
@@ -1857,6 +1901,7 @@ function addBuyer() {
   sb(buyers);
   resetBuyerRows();
   document.getElementById('nb-group-name').value='';
+  document.getElementById('nb-group-price').value='';
   if(document.getElementById('nb-join-owner')) document.getElementById('nb-join-owner').value='';
   document.getElementById('nb-nums').value='';
   document.getElementById('nb-note').value='';
@@ -1865,6 +1910,7 @@ function addBuyer() {
   document.getElementById('nb-send-status').value='pending';
   document.getElementById('nb-mode').value='single';
   toggleBuyerMode();
+  resetBuyerRows();
   document.getElementById('nb-type').value='buy';
   document.getElementById('nb-exbox').style.display='none';
   document.getElementById('nb-ex-in').value='';
@@ -2095,7 +2141,7 @@ function renderBuyerGroups() {
       '<div class="group-course-actions"><button class="btn-sm" data-gid="'+g.id+'" onclick="saveBuyerGroupNums(this)">儲存團購</button>'+
       '<button class="btn-sm" data-gid="'+g.id+'" onclick="copyBuyerGroupLinks(this)">📋 複製發送</button></div>'+
     '</div>';
-    return '<div class="group-card"><div class="group-top"><div><div class="group-name">'+esc(g.name)+'</div><div class="group-meta">共 '+st.buyers+' 人｜已付款 '+st.paid+'｜預約未付款 '+st.pre+'｜待處理 '+st.pending+'</div></div><div>'+del+'</div></div>'+courseBox+'</div>';
+    return '<div class="group-card"><div class="group-top"><div><div class="group-name">'+esc(g.name)+'</div><div class="group-meta">共 '+st.buyers+' 人｜已付款 '+st.paid+'｜預約未付款 '+st.pre+'｜待處理 '+st.pending+formatGroupPrice(g)+'</div></div><div>'+del+'</div></div>'+courseBox+'</div>';
   }).join('');
 }
 
@@ -2267,12 +2313,14 @@ function openEditGroup(btn) {
   var labels=mo.querySelectorAll('.fg > label');
   mo.querySelector('h3').textContent=isJoin?'✏️ 編輯跟團':'✏️ 編輯團購';
   if(labels[0]) labels[0].textContent=isJoin?'開團群組名稱':'團購名稱 *';
-  if(labels[1]) labels[1].textContent=isJoin?'跟團課程編號':'團購課程編號';
-  if(labels[3]) labels[3].textContent=isJoin?'跟團資料':'購買人';
+  if(labels[2]) labels[2].textContent=isJoin?'跟團課程編號':'團購課程編號';
+  if(labels[4]) labels[4].textContent=isJoin?'跟團資料':'購買人';
   var addBtn=mo.querySelector('#eg-members').nextElementSibling;
   if(addBtn){addBtn.style.display=isJoin?'none':'flex';addBtn.textContent=isJoin?'＋ 新增對方':'＋ 新增購買人';}
   document.getElementById('eg-id').value=gid;
   document.getElementById('eg-name').value=g.name||'';
+  document.getElementById('eg-price').value=g.pricePerPerson||'';
+  document.getElementById('eg-price-wrap').style.display=isJoin?'none':'block';
   document.getElementById('eg-nums').value=(g.nums||[]).join(' ');
   document.getElementById('eg-note').value=buyerGroupNote(gid,g)||'';
   previewNums('eg-nums','eg-preview');
@@ -2297,6 +2345,7 @@ function saveEditGroup() {
   if(!name){toast(isJoin?'⚠️ 請輸入開團群組名稱':'⚠️ 請輸入團購名稱');return;}
   var oldNums=(g.nums||[]).slice();
   g.name=name;
+  if(!isJoin) g.pricePerPerson=(document.getElementById('eg-price').value||'').trim();
   g.note=note;
   g.nums=nums;
   g.sentNums=(g.sentNums||[]).filter(function(n){return nums.indexOf(n)>=0;});
@@ -2363,7 +2412,7 @@ function renderPendingGroupCard(g) {
     btn='<button class="send-btn ok" disabled>✅ 團購已發送</button>';
   }
   return '<div class="buyer-card"><div class="buyer-top"><div class="buyer-name">🗂 '+esc(g.name)+'<span class="bst" style="background:#eef2ff;color:#4c51bf;">'+buyerGroupKindLabel(g)+'</span></div><div class="buyer-btns"><button class="cbtn" data-gid="'+g.id+'" onclick="openEditGroup(this)">✏️</button><button class="cbtn" data-gid="'+g.id+'" onclick="delBuyerGroup(this)">🗑️</button></div></div>'+
-    '<div class="group-meta" style="margin-bottom:7px;">共 '+st.buyers+' 人｜已付款 '+st.paid+'｜預約未付款 '+st.pre+'</div>'+
+    '<div class="group-meta" style="margin-bottom:7px;">共 '+st.buyers+' 人｜已付款 '+st.paid+'｜預約未付款 '+st.pre+formatGroupPrice(g)+'</div>'+
     '<div class="pr-row">'+renderGroupCourseRows(nums,sentNums,g.id,true)+noteHtml+btn+'</div></div>';
 }
 
@@ -2417,6 +2466,12 @@ function buyerHasCompletedPurchase(buyer) {
 
 function buyerGroupKindLabel(g) {
   return (g&&g.kind)==='join'?'跟團':'團購';
+}
+
+function formatGroupPrice(g) {
+  if(!g||isJoinGroup(g)||g.pricePerPerson===''||g.pricePerPerson==null) return '';
+  var value=Number(g.pricePerPerson);
+  return '｜每人 $'+(isNaN(value)?esc(g.pricePerPerson):value.toLocaleString('zh-TW'));
 }
 
 function isJoinGroup(g) {
@@ -2740,7 +2795,7 @@ function renderAllGroupCard(g) {
   var noteHtml=note?'<div style="font-size:.7rem;color:var(--sub);margin-top:4px;">備註：'+esc(note)+'</div>':'';
   return '<div class="buyer-card"><div class="buyer-top"><div class="buyer-name">🗂 '+esc(g.name||'')+'<span class="bst" style="background:#eef2ff;color:#4c51bf;">'+buyerGroupKindLabel(g)+'</span></div>'+
     '<div class="buyer-btns"><button class="cbtn" data-gid="'+g.id+'" onclick="goEditGroup(this)">✏️</button><button class="cbtn" data-gid="'+g.id+'" onclick="delBuyerGroup(this)">🗑️</button></div></div>'+
-    '<div class="group-meta" style="margin-bottom:7px;">共 '+st.buyers+' 人｜已付款 '+st.paid+'｜預約未付款 '+st.pre+'｜待處理 '+st.pending+'</div>'+
+    '<div class="group-meta" style="margin-bottom:7px;">共 '+st.buyers+' 人｜已付款 '+st.paid+'｜預約未付款 '+st.pre+'｜待處理 '+st.pending+formatGroupPrice(g)+'</div>'+
     '<div class="pr-row">'+renderGroupCourseRows(g.nums||[],g.sentNums||[],g.id,false)+noteHtml+'</div>'+
     '<div class="pr-row">'+renderGroupMembers(String(g.id))+'</div></div>';
 }
