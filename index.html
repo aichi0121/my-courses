@@ -632,6 +632,7 @@ select{
   <h3>✏️ 編輯團購</h3>
   <input type="hidden" id="eg-id"/>
   <div class="fg"><label>團購名稱 *</label><input id="eg-name" type="text"/></div>
+  <div class="fg" id="eg-self-wrap"><label>固定參與者</label><input type="text" value="我本人" readonly aria-label="固定參與者：我本人"/></div>
   <div class="fg" id="eg-price-wrap"><label>團購總價</label><input id="eg-total" type="number" min="0" step="1" inputmode="decimal" placeholder="例：1,400"/><div class="num-hint">系統會依團購人數（包含我本人）自動平分</div></div>
   <div class="fg"><label>團購課程編號</label>
     <input class="num-inp" id="eg-nums" type="text" placeholder="例：80 30 33" oninput="previewNums('eg-nums','eg-preview')"/>
@@ -1753,14 +1754,7 @@ function getNewBuyerEntries() {
 function resetBuyerRows() {
   var box=document.getElementById('nb-buyers');
   if(box) box.innerHTML='';
-  var mode=document.getElementById('nb-mode')?document.getElementById('nb-mode').value:'single';
-  addBuyerRow(mode==='group'?'我本人':'',(document.getElementById('nb-status')&&document.getElementById('nb-status').value)||'paid');
-}
-
-function ensureSelfBuyerRow() {
-  var rows=Array.from(document.querySelectorAll('#nb-buyers .nbuyer-row'));
-  var hasSelf=rows.some(function(row){return (row.querySelector('.nbuyer-name').value||'').trim()==='我本人';});
-  if(!hasSelf) addBuyerRow('我本人','paid');
+  addBuyerRow('',(document.getElementById('nb-status')&&document.getElementById('nb-status').value)||'paid');
 }
 
 function syncEmptyBuyerRowsStatus() {
@@ -1831,7 +1825,6 @@ function toggleBuyerMode() {
     document.getElementById('nb-type').value='buy';
     if(exBox) exBox.style.display='none';
   }
-  if(mode==='group') ensureSelfBuyerRow();
   syncBuyerRowsForType();
 }
 window.toggleBuyerMode = toggleBuyerMode;
@@ -1849,7 +1842,7 @@ function addBuyer() {
   var sendStatus=document.getElementById('nb-send-status').value||'pending';
   var buyerEntries=isJoin?[{name:joinOwner,status:status}]:getNewBuyerEntries();
   if(isJoin&&!joinOwner){toast('⚠️ 請輸入對方名稱');return;}
-  if(!isJoin&&!buyerEntries.length){toast('⚠️ 請輸入姓名');return;}
+  if(mode==='single'&&!buyerEntries.length){toast('⚠️ 請輸入姓名');return;}
   var groupId='';
   if(mode==='group'){
     if(!groupName){toast('⚠️ 請輸入團購名稱');return;}
@@ -1917,7 +1910,7 @@ function addBuyer() {
   document.getElementById('nb-ex-in-preview').innerHTML='';
   document.getElementById('nb-ex-out').value='';
   document.getElementById('nb-ex-out-preview').innerHTML='';
-  toast(mode==='join'?'✅ 已新增跟團紀錄！':'✅ 已新增 '+buyerEntries.length+' 位購買人！');
+  toast(mode==='join'?'✅ 已新增跟團紀錄！':mode==='group'?'✅ 已新增團購（包含我本人）！':'✅ 已新增 '+buyerEntries.length+' 位購買人！');
   goBTab('pending',document.querySelectorAll('.bstab')[0]);
 }
 window.addBuyer = addBuyer;
@@ -1999,10 +1992,13 @@ function buyerMatchesGroup(buyer) {
 
 function buyerGroupStats(groupId) {
   var buyers=lb().filter(function(b){return buyerGroupId(b)===groupId;});
+  var group=findBuyerGroup(groupId);
+  var includesSelf=group&&!isJoinGroup(group);
+  if(includesSelf) buyers=buyers.filter(function(b){return (b.name||'').trim()!=='我本人';});
   var paid=buyers.filter(function(b){return buyerHasPaymentStatus(b,'paid');}).length;
   var pre=buyers.filter(function(b){return buyerHasPaymentStatus(b,'pre');}).length;
   var pending=buyers.filter(buyerNeedsPending).length;
-  return {buyers:buyers.length,paid:paid,pre:pre,pending:pending};
+  return {buyers:buyers.length+(includesSelf?1:0),paid:paid+(includesSelf?1:0),pre:pre,pending:pending};
 }
 
 function groupMembers(groupId) {
@@ -2313,22 +2309,23 @@ function openEditGroup(btn) {
   var labels=mo.querySelectorAll('.fg > label');
   mo.querySelector('h3').textContent=isJoin?'✏️ 編輯跟團':'✏️ 編輯團購';
   if(labels[0]) labels[0].textContent=isJoin?'開團群組名稱':'團購名稱 *';
-  if(labels[2]) labels[2].textContent=isJoin?'跟團課程編號':'團購課程編號';
-  if(labels[4]) labels[4].textContent=isJoin?'跟團資料':'購買人';
+  if(labels[3]) labels[3].textContent=isJoin?'跟團課程編號':'團購課程編號';
+  if(labels[5]) labels[5].textContent=isJoin?'跟團資料':'其他購買人';
   var addBtn=mo.querySelector('#eg-members').nextElementSibling;
   if(addBtn){addBtn.style.display=isJoin?'none':'flex';addBtn.textContent=isJoin?'＋ 新增對方':'＋ 新增購買人';}
   document.getElementById('eg-id').value=gid;
   document.getElementById('eg-name').value=g.name||'';
   document.getElementById('eg-total').value=g.totalPrice!=null&&g.totalPrice!==''?g.totalPrice:(g.pricePerPerson||'');
+  document.getElementById('eg-self-wrap').style.display=isJoin?'none':'block';
   document.getElementById('eg-price-wrap').style.display=isJoin?'none':'block';
   document.getElementById('eg-nums').value=(g.nums||[]).join(' ');
   document.getElementById('eg-note').value=buyerGroupNote(gid,g)||'';
   previewNums('eg-nums','eg-preview');
   document.getElementById('eg-members').innerHTML='';
-  groupMembers(gid).slice(0,isJoin?1:undefined).forEach(function(b){
+  groupMembers(gid).filter(function(b){return isJoin||(b.name||'').trim()!=='我本人';}).slice(0,isJoin?1:undefined).forEach(function(b){
     addEditGroupMember({id:b.id,name:b.name,status:buyerPaymentStatus(b)},isJoin);
   });
-  if(!groupMembers(gid).length) addEditGroupMember(null,isJoin);
+  if(!document.querySelector('#eg-members .nbuyer-row')) addEditGroupMember(null,isJoin);
   openMo('editGroupMo');
 }
 window.openEditGroup = openEditGroup;
@@ -2362,9 +2359,13 @@ function saveEditGroup() {
     };
   }).filter(function(x){return x.name;});
   if(isJoin) rows=rows.slice(0,1);
-  if(!rows.length){toast(isJoin?'⚠️ 請輸入對方名稱':'⚠️ 至少保留一位購買人');return;}
+  if(!rows.length&&isJoin){toast('⚠️ 請輸入對方名稱');return;}
   var keepIds=rows.filter(function(r){return r.id;}).map(function(r){return r.id;});
-  var buyers=lb().slice().filter(function(b){return buyerGroupId(b)!==gid||keepIds.indexOf(b.id)>=0;});
+  var buyers=lb().slice().filter(function(b){
+    if(buyerGroupId(b)!==gid) return true;
+    if(!isJoin&&(b.name||'').trim()==='我本人') return false;
+    return keepIds.indexOf(b.id)>=0;
+  });
   var baseId=Date.now();
   rows.forEach(function(r,idx){
     var b=r.id?buyers.find(function(x){return x.id===r.id;}):null;
@@ -2477,7 +2478,7 @@ function formatGroupPrice(g) {
   if(raw===''||raw==null) return '';
   var total=Number(raw);
   if(isNaN(total)) return '｜總價 $'+esc(raw);
-  var count=groupMembers(String(g.id)).length;
+  var count=groupMembers(String(g.id)).filter(function(b){return (b.name||'').trim()!=='我本人';}).length+1;
   var money=function(value){return value.toLocaleString('zh-TW',{maximumFractionDigits:2});};
   if(!count) return '｜總價 $'+money(total)+'｜尚無成員';
   return '｜總價 $'+money(total)+'｜'+count+' 人平分｜每人 $'+money(total/count);
@@ -2787,9 +2788,9 @@ function renderPending() {
 }
 
 function renderGroupMembers(gid) {
-  var members=groupMembers(gid);
-  if(!members.length) return '<div class="qempty" style="padding:10px 0;">尚無團購成員</div>';
-  return members.map(function(b){
+  var members=groupMembers(gid).filter(function(b){return (b.name||'').trim()!=='我本人';});
+  var selfRow='<div class="group-member-row"><span class="group-member-name">👤 我本人</span><span class="bst st-paid" style="justify-self:end;">固定參與者</span></div>';
+  return selfRow+members.map(function(b){
     return '<div class="group-member-row"><span class="group-member-name">👤 '+esc(b.name||'')+'</span>'+
       '<select data-bid="'+b.id+'" onchange="updateBuyerPayment(this)">'+
       '<option value="paid"'+(buyerPaymentStatus(b)==='paid'?' selected':'')+'>✅ 已付款</option>'+
