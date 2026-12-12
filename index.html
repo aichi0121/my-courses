@@ -525,7 +525,7 @@ select{
           <div class="num-hint" id="nb-buyers-hint">每位購買人可單獨設定已付款或預約未付款</div>
         </div>
         <div class="fg" id="nb-group-name-wrap" style="display:none"><label id="nb-group-name-label">團購名稱 *</label><input id="nb-group-name" type="text" placeholder="例：196、7月瑜伽團、我跟的某團"/></div>
-        <div class="fg" id="nb-group-price-wrap" style="display:none"><label>每人需繳納費用</label><input id="nb-group-price" type="number" min="0" step="1" inputmode="decimal" placeholder="例：350"/></div>
+        <div class="fg" id="nb-group-price-wrap" style="display:none"><label>團購總價</label><input id="nb-group-total" type="number" min="0" step="1" inputmode="decimal" placeholder="例：1,400"/><div class="num-hint">系統會依團購人數（包含我本人）自動平分</div></div>
         <div class="fg" id="nb-type-wrap"><label>交易類型</label>
   <select id="nb-type" onchange="toggleExBox('nb')">
     <option value="buy">💰 一般購買</option>
@@ -632,7 +632,7 @@ select{
   <h3>✏️ 編輯團購</h3>
   <input type="hidden" id="eg-id"/>
   <div class="fg"><label>團購名稱 *</label><input id="eg-name" type="text"/></div>
-  <div class="fg" id="eg-price-wrap"><label>每人需繳納費用</label><input id="eg-price" type="number" min="0" step="1" inputmode="decimal" placeholder="例：350"/></div>
+  <div class="fg" id="eg-price-wrap"><label>團購總價</label><input id="eg-total" type="number" min="0" step="1" inputmode="decimal" placeholder="例：1,400"/><div class="num-hint">系統會依團購人數（包含我本人）自動平分</div></div>
   <div class="fg"><label>團購課程編號</label>
     <input class="num-inp" id="eg-nums" type="text" placeholder="例：80 30 33" oninput="previewNums('eg-nums','eg-preview')"/>
     <div class="num-hint">用空格、頓號或逗號分隔</div>
@@ -1772,14 +1772,14 @@ function syncEmptyBuyerRowsStatus() {
 }
 window.syncEmptyBuyerRowsStatus = syncEmptyBuyerRowsStatus;
 
-function getOrCreateBuyerGroup(name, nums, kind, pricePerPerson) {
+function getOrCreateBuyerGroup(name, nums, kind, totalPrice) {
   name=(name||'').trim();
   kind=kind||'group';
   if(!name) return '';
   var groups=lbg().slice();
   var g=groups.find(function(x){return (x.name||'').trim()===name && (x.kind||'group')===kind;});
   if(g){
-    if(kind==='group') g.pricePerPerson=pricePerPerson||'';
+    if(kind==='group') g.totalPrice=totalPrice||'';
     if(nums&&nums.length){
       var oldNums=g.nums||[];
       nums.forEach(function(n){if(oldNums.indexOf(n)<0) oldNums.push(n);});
@@ -1788,7 +1788,7 @@ function getOrCreateBuyerGroup(name, nums, kind, pricePerPerson) {
     sbg(groups);
     return String(g.id);
   }
-  g={id:String(Date.now()),name:name,kind:kind,pricePerPerson:kind==='group'?(pricePerPerson||''):'',nums:(nums||[]).slice(),sentNums:[],createdAt:Date.now()};
+  g={id:String(Date.now()),name:name,kind:kind,totalPrice:kind==='group'?(totalPrice||''):'',nums:(nums||[]).slice(),sentNums:[],createdAt:Date.now()};
   groups.unshift(g);
   sbg(groups);
   return String(g.id);
@@ -1853,8 +1853,8 @@ function addBuyer() {
   var groupId='';
   if(mode==='group'){
     if(!groupName){toast('⚠️ 請輸入團購名稱');return;}
-    var pricePerPerson=(document.getElementById('nb-group-price').value||'').trim();
-    groupId=getOrCreateBuyerGroup(groupName,nums,mode,pricePerPerson);
+    var totalPrice=(document.getElementById('nb-group-total').value||'').trim();
+    groupId=getOrCreateBuyerGroup(groupName,nums,mode,totalPrice);
   } else if(isJoin&&groupName){
     groupId=getOrCreateBuyerGroup(groupName,nums,mode);
   }
@@ -1901,7 +1901,7 @@ function addBuyer() {
   sb(buyers);
   resetBuyerRows();
   document.getElementById('nb-group-name').value='';
-  document.getElementById('nb-group-price').value='';
+  document.getElementById('nb-group-total').value='';
   if(document.getElementById('nb-join-owner')) document.getElementById('nb-join-owner').value='';
   document.getElementById('nb-nums').value='';
   document.getElementById('nb-note').value='';
@@ -2319,7 +2319,7 @@ function openEditGroup(btn) {
   if(addBtn){addBtn.style.display=isJoin?'none':'flex';addBtn.textContent=isJoin?'＋ 新增對方':'＋ 新增購買人';}
   document.getElementById('eg-id').value=gid;
   document.getElementById('eg-name').value=g.name||'';
-  document.getElementById('eg-price').value=g.pricePerPerson||'';
+  document.getElementById('eg-total').value=g.totalPrice!=null&&g.totalPrice!==''?g.totalPrice:(g.pricePerPerson||'');
   document.getElementById('eg-price-wrap').style.display=isJoin?'none':'block';
   document.getElementById('eg-nums').value=(g.nums||[]).join(' ');
   document.getElementById('eg-note').value=buyerGroupNote(gid,g)||'';
@@ -2345,7 +2345,10 @@ function saveEditGroup() {
   if(!name){toast(isJoin?'⚠️ 請輸入開團群組名稱':'⚠️ 請輸入團購名稱');return;}
   var oldNums=(g.nums||[]).slice();
   g.name=name;
-  if(!isJoin) g.pricePerPerson=(document.getElementById('eg-price').value||'').trim();
+  if(!isJoin){
+    g.totalPrice=(document.getElementById('eg-total').value||'').trim();
+    delete g.pricePerPerson;
+  }
   g.note=note;
   g.nums=nums;
   g.sentNums=(g.sentNums||[]).filter(function(n){return nums.indexOf(n)>=0;});
@@ -2469,9 +2472,15 @@ function buyerGroupKindLabel(g) {
 }
 
 function formatGroupPrice(g) {
-  if(!g||isJoinGroup(g)||g.pricePerPerson===''||g.pricePerPerson==null) return '';
-  var value=Number(g.pricePerPerson);
-  return '｜每人 $'+(isNaN(value)?esc(g.pricePerPerson):value.toLocaleString('zh-TW'));
+  if(!g||isJoinGroup(g)) return '';
+  var raw=g.totalPrice!=null&&g.totalPrice!==''?g.totalPrice:g.pricePerPerson;
+  if(raw===''||raw==null) return '';
+  var total=Number(raw);
+  if(isNaN(total)) return '｜總價 $'+esc(raw);
+  var count=groupMembers(String(g.id)).length;
+  var money=function(value){return value.toLocaleString('zh-TW',{maximumFractionDigits:2});};
+  if(!count) return '｜總價 $'+money(total)+'｜尚無成員';
+  return '｜總價 $'+money(total)+'｜'+count+' 人平分｜每人 $'+money(total/count);
 }
 
 function isJoinGroup(g) {
